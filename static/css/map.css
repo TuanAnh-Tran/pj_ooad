@@ -1,0 +1,266 @@
+/* MAP WRAPPER & CONTROLS */
+.map-wrapper {
+    flex: 1;
+    height: 100%;
+    position: relative;
+}
+
+#leafletMap {
+    width: 100%;
+    height: 100%;
+    z-index: 1;
+}
+
+.map-controls {
+    position: absolute;
+    bottom: 24px;
+    right: 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    z-index: 500;
+}
+
+.map-btn {
+    width: 44px;
+    height: 44px;
+    background: #FFFFFF;
+    border: 1px solid var(--border-color);
+    border-radius: 50%;
+    box-shadow: var(--shadow-lg);
+    font-size: 18px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: var(--transition);
+}
+
+.map-btn:hover {
+    background: #F3F4F6;
+    transform: scale(1.05);
+}
+
+.map-hint {
+    position: absolute;
+    top: 20px;
+    left: 20px;
+    background: rgba(255, 255, 255, 0.95);
+    backdrop-filter: blur(4px);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-full);
+    padding: 6px 16px;
+    font-size: 12px;
+    color: var(--text-main);
+    box-shadow: var(--shadow-md);
+    z-index: 500;
+    pointer-events: none;
+}
+
+/* Custom Leaflet Marker Styling */
+.custom-pin {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    color: #FFFFFF;
+    font-weight: 800;
+    font-size: 13px;
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.3);
+}
+
+.pickup-pin {
+    background: var(--accent);
+    border: 2px solid #FFFFFF;
+}
+
+.dest-pin {
+    background: var(--danger);
+    border: 2px solid #FFFFFF;
+}
+
+.driver-marker-box {
+    font-size: 26px;
+    filter: drop-shadow(0 4px 8px rgba(0,0,0,0.3));
+    transition: transform 0.3s ease;
+}
+
+/* LIVE TRAFFIC HUD WIDGET & OVERLAYS */
+.traffic-hud-widget {
+    position: absolute;
+    bottom: 24px;
+    left: 24px;
+    background: rgba(255, 255, 255, 0.95);
+    backdrop-filter: blur(10px);
+    border: 1px solid rgba(226, 232, 240, 0.85);
+    border-radius: var(--radius-lg);
+    box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.12), 0 8px 10px -6px rgba(0, 0, 0, 0.05);
+    padding: 12px 16px;
+    z-index: 500;
+    max-width: 440px;
+    transition: var(--transition);
+}
+
+.traffic-hud-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 8px;
+}
+
+.traffic-hud-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13.5px;
+    color: var(--text-main);
+}
+
+.traffic-live-indicator {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: #10B981;
+    box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7);
+    animation: livePulse 1.8s infinite;
+}
+
+@keyframes livePulse {
+    0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7); }
+    70% { transform: scale(1); box-shadow: 0 0 0 7px rgba(16, 185, 129, 0); }
+    100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+}
+
+.hud-main-title {
+    font-weight: 700;
+    font-size: 13.5px;
+}
+
+.traffic-status-chip {
+    font-size: 11.5px;
+    font-weight: 600;
+    padding: 2px 8px;
+    border-radius: var(--radius-full);
+    background: #F1F5F9;
+    color: var(--text-muted);
+}
+
+.traffic-hud-actions {
+    display: flex;
+    gap: 6px;
+}
+
+.traffic-hud-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px 9px;
+    border-radius: 6px;
+    border: 1px solid var(--border-color);
+    background: #FFFFFF;
+    color: var(--text-main);
+    font-size: 11.5px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: var(--transition);
+}
+
+.traffic-hud-btn:hover {
+    background: #F3F4F6;
+    border-color: #CBD5E1;
+}
+
+.traffic-hud-btn.active {
+    background: #EFF6FF;
+    border-color: #93C5FD;
+    color: #1D4ED8;
+}
+
+.traffic-hud-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    font-size: 11.5px;
+    color: var(--text-muted);
+    border-top: 1px dashed var(--border-color);
+    padding-top: 8px;
+}
+
+.leg-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+}
+
+.leg-dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    display: inline-block;
+}
+
+.leg-clear { background: #10B981; }
+.leg-mod { background: #F59E0B; }
+.leg-heavy { background: #EF4444; }
+.leg-severe { background: #991B1B; }
+
+/* Route traffic badge in Step 2 */
+.traffic-route-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 4px;
+    font-size: 12px;
+    font-weight: 600;
+    padding: 3px 10px;
+    border-radius: var(--radius-full);
+    background: #EFF6FF;
+    color: #1D4ED8;
+    border: 1px solid #BFDBFE;
+}
+
+/* Custom traffic popup in Leaflet */
+.traffic-popup-box {
+    padding: 2px 4px;
+    font-family: inherit;
+}
+
+.traffic-popup-title {
+    font-size: 13.5px;
+    font-weight: 700;
+    color: #1E293B;
+    margin-bottom: 2px;
+}
+
+.traffic-popup-desc {
+    font-size: 11.5px;
+    color: #64748B;
+    margin-bottom: 6px;
+}
+
+.traffic-popup-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 8px;
+    border-radius: 4px;
+    font-size: 12px;
+    font-weight: 700;
+    color: #FFFFFF;
+}
+
+.traffic-popup-speed {
+    margin-top: 6px;
+    font-size: 12px;
+    color: #334155;
+}
+
+@media (max-width: 992px) {
+    .traffic-hud-widget {
+        bottom: 16px;
+        left: 16px;
+        right: 16px;
+        max-width: none;
+    }
+}
