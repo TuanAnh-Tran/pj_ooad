@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>S-RIDE - Hệ Thống Đặt Xe Công Nghệ Thông Minh</title>
+    <!-- Leaflet CSS for Map -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Main Style -->
+    <link rel="stylesheet" href="/static/css/style.css">
+    <link rel="stylesheet" href="/static/css/booking.css">
+    <link rel="stylesheet" href="/static/css/map.css">
+    <link rel="stylesheet" href="/static/css/dialogs.css">
+    <link rel="stylesheet" href="/static/css/responsive.css">
+</head>
+<body{% if passenger %} data-passenger-id="{{ passenger.id }}" data-passenger-username="{{ passenger.username }}"{% endif %}>
+    <!-- Top Navigation Bar -->
+    <header class="app-header">
+        <div class="header-left">
+            <div class="brand-logo">
+                <span class="logo-icon">⚡</span>
+                <span class="logo-text">S-RIDE</span>
+                <span class="badge-student">HUST OOAD</span>
+            </div>
+            <p class="tagline">Đặt xe thông minh • Đón nhanh • Cước minh bạch</p>
+        </div>
+        <div class="header-right">
+            <button class="nav-btn" id="btnOpenVouchers" title="Ví mã giảm giá" aria-label="Ưu đãi">
+                🎁 <span>Ưu Đãi</span>
+            </button>
+            <button class="nav-btn" id="btnOpenHistory" title="Lịch sử chuyến đi" aria-label="Lịch sử chuyến đi">
+                🕒 <span>Lịch Sử</span>
+            </button>
+            <button class="nav-btn" id="btnPassengerAccount" title="Tài khoản hành khách" aria-label="Tài khoản hành khách">
+                👤 <span id="passengerAccountLabel">{{ passenger.username if passenger else 'Tài khoản' }}</span>
+            </button>
+            <button class="nav-btn btn-primary" id="btnResetLocation" title="Định vị về Bách Khoa" aria-label="Về Đại học Bách Khoa">
+                📍 <span>Về ĐHBK</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- Main Workspace Container -->
+    <main class="app-container">
+        <!-- Left Side: Interactive Booking Panel -->
+        <section class="booking-sidebar">
+            
+            <!-- STEP 1: CHỌN ĐIỂM ĐÓN & ĐIỂM ĐẾN -->
+            <div class="card-step active" id="stepLocation">
+                <div class="step-header">
+                    <h2>Bạn muốn đi đâu hôm nay?</h2>
+                    <p class="step-sub">Nhập địa chỉ, nhấp bản đồ hoặc <strong>kéo thả trực tiếp ghim A / B</strong> để chọn vị trí</p>
+                </div>
+
+                <div class="inputs-group">
+                    <!-- Pickup Input -->
+                    <div class="input-wrapper" id="wrapPickup">
+                        <span class="dot-indicator pickup-dot"></span>
+                        <div class="input-content">
+                            <label>🟢 Điểm đón của bạn (Ghim A)</label>
+                            <input type="text" id="inputPickup" placeholder="Nhập số nhà, tên đường hoặc chọn trên bản đồ..." value="Đại học Bách Khoa Hà Nội (Cổng Parabol)" autocomplete="off">
+                        </div>
+                        <button class="btn-clear" id="btnClearPickup" title="Xóa để chọn điểm khác">&times;</button>
+                    </div>
+
+                    <!-- Swap Button -->
+                    <button class="btn-swap" id="btnSwapPoints" title="Đổi chiều điểm đi / điểm đến">
+                        ⇅
+                    </button>
+
+                    <!-- Destination Input -->
+                    <div class="input-wrapper" id="wrapDest">
+                        <span class="dot-indicator dest-dot"></span>
+                        <div class="input-content">
+                            <label>🔴 Điểm đến (Ghim B)</label>
+                            <input type="text" id="inputDest" placeholder="Nhập số nhà, tên đường, địa điểm hoặc nhấp bản đồ..." autocomplete="off">
+                        </div>
+                        <button class="btn-clear" id="btnClearDest" title="Xóa">&times;</button>
+                    </div>
+
+                    <!-- Autocomplete dropdown list -->
+                    <div class="autocomplete-dropdown" id="autoDropdown"></div>
+                </div>
+
+                <!-- Map Target Selector -->
+                <div class="map-target-selector">
+                    <span class="target-label">Nhấp bản đồ hoặc chọn nhanh để gán vào:</span>
+                    <div class="target-buttons">
+                        <button type="button" class="btn-target-mode" id="btnModePickup" data-target="pickup">
+                            <span class="dot-indicator pickup-dot"></span>
+                            <span>Điểm đón (A)</span>
+                        </button>
+                        <button type="button" class="btn-target-mode active" id="btnModeDest" data-target="dest">
+                            <span class="dot-indicator dest-dot"></span>
+                            <span>Điểm đến (B)</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Quick Location Tags -->
+                <div class="quick-locations">
+                    <span class="quick-title" id="quickTagTitle">Địa điểm phổ biến quanh Hà Nội (nhấp để chọn):</span>
+                    <div class="tags-container">
+                        <button class="loc-tag" data-name="Đại học Bách Khoa Hà Nội (Cổng Parabol)" data-lat="21.0056" data-lng="105.8433">🎓 ĐHBK (Parabol)</button>
+                        <button class="loc-tag" data-name="Đại học Kinh tế Quốc dân (NEU)" data-lat="21.0003" data-lng="105.8427">🎓 ĐH KTQD (NEU)</button>
+                        <button class="loc-tag" data-name="Hồ Hoàn Kiếm (Tháp Rùa - Bờ Hồ)" data-lat="21.0285" data-lng="105.8542">🏛️ Hồ Gươm</button>
+                        <button class="loc-tag" data-name="Tòa nhà Keangnam Landmark 72" data-lat="21.0173" data-lng="105.7838">🏢 Keangnam 72</button>
+                        <button class="loc-tag" data-name="Bến xe Mỹ Đình" data-lat="21.0282" data-lng="105.7779">🚌 BX Mỹ Đình</button>
+                        <button class="loc-tag" data-name="Bệnh viện Bạch Mai" data-lat="21.0028" data-lng="105.8398">🏥 BV Bạch Mai</button>
+                        <button class="loc-tag" data-name="Khu đô thị Royal City" data-lat="21.0026" data-lng="105.8155">🏰 Royal City</button>
+                        <button class="loc-tag" data-name="Lotte Center Hà Nội" data-lat="21.0332" data-lng="105.8123">🏬 Lotte Liễu Giai</button>
+                    </div>
+                </div>
+
+                <div class="step-footer">
+                    <button class="btn-cta btn-main" id="btnSearchRides">
+                        <span>Tìm Chuyến Xe Ngay</span> ➔
+                    </button>
+                </div>
+            </div>
+
+            <!-- STEP 2: CHỌN PHƯƠNG TIỆN & XEM BÁO GIÁ MINH BẠCH -->
+            <div class="card-step" id="stepVehicles">
+                <div class="step-header flex-between">
+                    <div>
+                        <h2>Chọn dịch vụ di chuyển</h2>
+                        <p class="step-sub" id="tripRouteSummary">Đang tính toán cự ly...</p>
+                        <div class="traffic-route-pill">🚦 Giao thông khu vực (mô phỏng) <strong id="areaTrafficSummary"></strong></div>
+                    </div>
+                    <button class="btn-back" id="btnBackToLocation">← Đổi điểm</button>
+                </div>
+
+                <!-- Peak Hour Alert (Lab 1 Fair Pricing Feature) -->
+                <div class="surge-notice" id="surgeNoticeBox" style="display: none;">
+                    <div class="surge-icon">⚡</div>
+                    <div class="surge-text">
+                        <strong>Khung Giờ Cao Điểm</strong>
+                        <span>Hệ số phụ phí minh bạch +15% nhằm tăng thu nhập đối tác tài xế và đảm bảo thời gian đón nhanh.</span>
+                    </div>
+                </div>
+
+                <!-- Vehicle Options Grid -->
+                <div class="vehicles-list" id="vehiclesContainer">
+                    <!-- Dynamic rendering via JS -->
+                </div>
+
+                <!-- Promo & Voucher Box -->
+                <div class="voucher-box">
+                    <div class="voucher-input-group">
+                        <span class="voucher-icon">🏷️</span>
+                        <input type="text" id="voucherCodeInput" aria-label="Mã ưu đãi" aria-controls="voucherOptions" placeholder="Chọn hoặc nhập mã ưu đãi" autocomplete="off" spellcheck="false">
+                        <button type="button" class="btn-apply-voucher" id="btnApplyVoucher">Áp dụng</button>
+                    </div>
+                    <div class="voucher-options" id="voucherOptions" role="group" aria-label="Mã ưu đãi phù hợp" hidden></div>
+                    <div class="applied-voucher-info" id="appliedVoucherInfo" role="status"></div>
+                </div>
+
+                <!-- Payment Method Selection -->
+                <div class="payment-selector">
+                    <span class="pay-label">Phương thức thanh toán (mô phỏng)</span>
+                    <div class="pay-options">
+                        <label class="pay-opt active">
+                            <input type="radio" name="payMethod" value="cash" checked>
+                            <span>💵 Tiền mặt</span>
+                        </label>
+                        <label class="pay-opt">
+                            <input type="radio" name="payMethod" value="momo">
+                            <span>📱 Ví MoMo</span>
+                        </label>
+                        <label class="pay-opt">
+                            <input type="radio" name="payMethod" value="zalopay">
+                            <span>💳 ZaloPay</span>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- Price Summary Bar & Confirm CTA -->
+                <div class="step-footer fare-summary-bar">
+                    <div class="fare-total">
+                        <span class="fare-label">Tổng cước thanh toán</span>
+                        <div class="fare-values">
+                            <span class="fare-old" id="fareOldPrice"></span>
+                            <span class="fare-final" id="fareFinalPrice">0đ</span>
+                        </div>
+                    </div>
+                    <button class="btn-cta btn-main" id="btnConfirmBooking">
+                        <span id="bookingActionLabel">{{ 'Xác nhận đặt xe' if passenger else 'Đăng nhập để đặt xe' }}</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- STEP 3: MÀN HÌNH ĐIỀU PHỐI GHÉP CHUYẾN (MATCHING RADAR) -->
+            <div class="card-step" id="stepMatching">
+                <div class="matching-container">
+                    <div class="radar-scan">
+                        <div class="radar-circle circle-1"></div>
+                        <div class="radar-circle circle-2"></div>
+                        <div class="radar-circle circle-3"></div>
+                        <div class="radar-icon">🛵</div>
+                    </div>
+                    <h3>Hệ thống đang ghép cuốc...</h3>
+                    <p class="matching-desc">
+                        Bản demo phân bổ một tài xế mẫu phù hợp với loại xe đã chọn.
+                    </p>
+                    <div class="matching-timer">
+                        <span>Thời gian dự kiến: </span><strong id="matchCountdown">10s</strong>
+                    </div>
+                    <button class="btn-outline-danger" id="btnCancelMatching">Hủy tìm xe</button>
+                </div>
+            </div>
+
+            <!-- STEP 4: CHUYẾN ĐI ĐANG DIỄN RA (ACTIVE TRIP HUD) -->
+            <div class="card-step" id="stepActiveTrip">
+                <div class="trip-status-banner" id="tripStatusBanner">
+                    <span class="status-pulse"></span>
+                    <span class="status-text" id="tripStatusText">Tài xế đang đến đón</span>
+                    <span class="status-eta" id="tripEtaBadge">ETA: ~2 phút</span>
+                </div>
+
+                <!-- Driver Profile Card -->
+                <div class="driver-card">
+                    <div class="driver-avatar-wrap">
+                        <span class="driver-avatar" id="driverAvatar">👨‍✈️</span>
+                        <span class="driver-status-online"></span>
+                    </div>
+                    <div class="driver-info">
+                        <div class="driver-name-row">
+                            <h4 id="driverName">Bác tài S-Ride</h4>
+                            <span class="driver-rating" id="driverRating">★ 4.95</span>
+                        </div>
+                        <p class="vehicle-model" id="driverVehicleModel">Honda Wave Alpha</p>
+                        <div class="plate-box" id="driverLicensePlate">29B1-888.88</div>
+                    </div>
+                </div>
+
+                <!-- In-trip Action Buttons -->
+                <div class="driver-actions">
+                    <button class="action-btn" id="btnCallDriver">
+                        <span class="action-icon">📞</span>
+                        <span>Gọi điện</span>
+                    </button>
+                    <button class="action-btn" id="btnChatDriver">
+                        <span class="action-icon">💬</span>
+                        <span>Nhắn tin</span>
+                        <span class="chat-badge" id="chatBadge" style="display:none;">1</span>
+                    </button>
+                    <button class="action-btn" id="btnShareTrip">
+                        <span class="action-icon">🛡️</span>
+                        <span>An toàn</span>
+                    </button>
+                    <button class="action-btn btn-cancel-trip" id="btnOpenCancelModal">
+                        <span class="action-icon">❌</span>
+                        <span>Hủy cuốc</span>
+                    </button>
+                </div>
+
+                <!-- Trip Route Highlights -->
+                <div class="trip-route-info">
+                    <div class="route-item">
+                        <span class="dot-indicator pickup-dot"></span>
+                        <div class="route-text">
+                            <small>ĐIỂM ĐÓN</small>
+                            <p id="hudPickupName">Cổng Parabol ĐH Bách Khoa</p>
+                        </div>
+                    </div>
+                    <div class="route-item">
+                        <span class="dot-indicator dest-dot"></span>
+                        <div class="route-text">
+                            <small>ĐIỂM ĐẾN</small>
+                            <p id="hudDestName">Hồ Hoàn Kiếm</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Fare & Booking Code Indicator -->
+                <div class="trip-footer-info">
+                    <div>
+                        <span class="sub-label">Mã chuyến:</span>
+                        <strong id="hudBookingCode">SR12345</strong>
+                    </div>
+                    <div class="text-right">
+                        <span class="sub-label">Cước dự kiến:</span>
+                        <strong class="text-primary" id="hudFare">35.000đ</strong>
+                    </div>
+                </div>
+            </div>
+
+            <!-- STEP 5: HOÀN THÀNH CHUYẾN ĐI & ĐÁNH GIÁ (COMPLETED) -->
+            <div class="card-step" id="stepCompleted">
+                <div class="completed-hero">
+                    <div class="check-circle">✓</div>
+                    <h2>Chuyến đi hoàn thành!</h2>
+                    <p class="completed-sub">Bạn đã đến nơi an toàn. Cảm ơn bạn đã lựa chọn S-Ride!</p>
+                </div>
+
+                <!-- Receipt Card -->
+                <div class="receipt-card">
+                    <div class="receipt-row">
+                        <span>Giá cước chuyến đi:</span>
+                        <strong id="receiptOriginalFare">40.000đ</strong>
+                    </div>
+                    <div class="receipt-row text-success" id="receiptDiscountRow">
+                        <span>Ưu đãi voucher:</span>
+                        <strong id="receiptDiscountAmount">-15.000đ</strong>
+                    </div>
+                    <div class="receipt-divider"></div>
+                    <div class="receipt-row total-row">
+                        <span>Tổng cước chuyến đi</span>
+                        <strong class="text-primary" id="receiptFinalFare">25.000đ</strong>
+                    </div>
+                    <div class="receipt-row">
+                        <small id="receiptPaymentMethod">Phương thức: Tiền mặt</small>
+                    </div>
+                </div>
+
+                <!-- Rating & Review -->
+                <div class="rating-box">
+                    <h4>Đánh giá chất lượng phục vụ của tài xế</h4>
+                    <div class="star-rating" id="starRating">
+                        <span class="star active" data-val="1">★</span>
+                        <span class="star active" data-val="2">★</span>
+                        <span class="star active" data-val="3">★</span>
+                        <span class="star active" data-val="4">★</span>
+                        <span class="star active" data-val="5">★</span>
+                    </div>
+
+                    <div class="compliment-tags">
+                        <button class="comp-tag active" data-tag="Lái xe an toàn">🛡️ Lái xe an toàn</button>
+                        <button class="comp-tag active" data-tag="Đón đúng giờ">⏰ Đón đúng giờ</button>
+                        <button class="comp-tag" data-tag="Thân thiện nhiệt tình">😊 Thân thiện</button>
+                        <button class="comp-tag" data-tag="Xe sạch sẽ">✨ Xe sạch sẽ</button>
+                    </div>
+
+                    <textarea id="reviewText" placeholder="Để lại lời nhắn chia sẻ trải nghiệm của bạn (không bắt buộc)..." rows="2"></textarea>
+
+                    <button class="btn-cta btn-main" id="btnSubmitRating">
+                        Gửi Đánh Giá & Đặt Chuyến Mới
+                    </button>
+                </div>
+            </div>
+
+        </section>
+
+        <!-- Right Side: Interactive Real-Time Map -->
+        <section class="map-wrapper">
+            <div id="leafletMap"></div>
+            
+            <!-- Map Overlay Controls -->
+            <div class="map-controls">
+                <button class="map-btn" id="btnLocateMe" title="Vị trí của tôi">🎯</button>
+                <button class="map-btn" id="btnFitRoute" title="Xem trọn lộ trình" style="display:none;">🗺️</button>
+            </div>
+
+            <!-- Live Traffic Overlay HUD & Legend -->
+            <div class="traffic-hud-widget" id="trafficWidget">
+                <div class="traffic-hud-header">
+                    <div class="traffic-hud-title">
+                        <span class="traffic-live-indicator"></span>
+                        <span class="hud-main-title">🚦 Giao thông mô phỏng</span>
+                        <span class="traffic-status-chip" id="trafficOverallBadge">Đang tải...</span>
+                    </div>
+                    <div class="traffic-hud-actions">
+                        <button type="button" class="traffic-hud-btn" id="btnRefreshTraffic" title="Tạo ngẫu nhiên lại các điểm tắc đường trên toàn thành phố">
+                            <span class="btn-icon">🎲</span> <span>Đổi ngẫu nhiên</span>
+                        </button>
+                        <button type="button" class="traffic-hud-btn active" id="btnToggleTraffic" title="Bật/Tắt hiển thị các đoạn tắc đường">
+                            <span class="btn-icon">👁️</span> <span id="toggleTrafficText">Ẩn lớp tắc</span>
+                        </button>
+                    </div>
+                </div>
+                <div class="traffic-hud-legend">
+                    <span class="leg-item"><i class="leg-dot leg-mod"></i> Đông xe (20-35 km/h)</span>
+                    <span class="leg-item"><i class="leg-dot leg-heavy"></i> Ùn tắc (10-20 km/h)</span>
+                    <span class="leg-item"><i class="leg-dot leg-severe"></i> Kẹt cứng (&lt;10 km/h)</span>
+                    <span class="leg-note" style="font-size: 11px; color: #64748B;">(Đoạn thông thoáng ẩn để bản đồ gọn gàng)</span>
+                </div>
+            </div>
+
+            <!-- Map Hint Banner -->
+            <div class="map-hint" id="mapHint">
+                💡 <em>Mẹo:</em> Bạn có thể <strong>kéo thả trực tiếp ghim A (Điểm đón) hoặc B (Điểm đến)</strong> trên bản đồ, hoặc nhấp vào vị trí bất kỳ để đặt lại!
+            </div>
+        </section>
+    </main>
+
+    <!-- ==================== MODALS ==================== -->
+
+    <!-- Modal 1: Chat Với Tài Xế -->
+    <div class="modal-overlay" id="chatModal" style="display: none;">
+        <div class="modal-card chat-card">
+            <div class="modal-header">
+                <div class="chat-driver-header">
+                    <span class="chat-avatar" id="chatDriverAvatar">👨‍✈️</span>
+                    <div>
+                        <h4 id="chatDriverName">Nguyễn Văn Tài</h4>
+                        <small class="text-success">● Đang trực tuyến</small>
+                    </div>
+                </div>
+                <button class="btn-close-modal" id="btnCloseChat">&times;</button>
+            </div>
+            <div class="chat-messages" id="chatMessagesList">
+                <!-- Message items rendered here -->
+            </div>
+            <div class="chat-input-bar">
+                <input type="text" id="chatInputText" placeholder="Nhập tin nhắn cho tài xế...">
+                <button class="btn-send-msg" id="btnSendChat">Gửi</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal 2: Gọi Điện Thoại Ảo (VoIP Privacy) -->
+    <div class="modal-overlay" id="callModal" style="display: none;">
+        <div class="modal-card call-card text-center">
+            <div class="call-avatar-pulse">
+                <span id="callDriverAvatar">👨‍✈️</span>
+            </div>
+            <h3 id="callDriverName">Nguyễn Văn Tài</h3>
+            <p class="text-muted">Mô phỏng cuộc gọi với tài xế.</p>
+            <div class="call-timer" id="callTimer">00:05</div>
+            <div class="call-actions">
+                <button class="call-btn btn-hangup" id="btnEndCall">Gác Máy</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal 3: Chia Sẻ Hành Trình An Toàn (Safety Kit) -->
+    <div class="modal-overlay" id="safetyModal" style="display: none;">
+        <div class="modal-card">
+            <div class="modal-header">
+                <h3>🛡️ Bộ Công Cụ An Toàn S-Ride</h3>
+                <button class="btn-close-modal" id="btnCloseSafety">&times;</button>
+            </div>
+            <div class="modal-body">
+                <p>Bạn có thể sao chép mã chuyến, điểm đón và điểm đến.</p>
+                <div class="share-link-box">
+                    <textarea id="tripSummaryText" rows="3" readonly aria-label="Thông tin chuyến đi"></textarea>
+                    <button class="btn-copy" id="btnCopyTripSummary">Sao chép</button>
+                </div>
+                <div class="sos-box">
+                    <h4>SOS mô phỏng</h4>
+                    <p class="text-muted">Thao tác này chỉ hiển thị thông báo trong bản demo.</p>
+                    <button class="btn-sos" id="btnTriggerSOS">🚨 Thử nút SOS</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal 4: Hủy Chuyến Đi -->
+    <div class="modal-overlay" id="cancelModal" style="display: none;">
+        <div class="modal-card">
+            <div class="modal-header">
+                <h3>Xác nhận hủy chuyến đi</h3>
+                <button class="btn-close-modal" id="btnCloseCancelModal">&times;</button>
+            </div>
+            <div class="modal-body">
+                <p>Vui lòng cho biết lý do bạn muốn hủy chuyến đi:</p>
+                <div class="cancel-reasons">
+                    <label class="reason-opt">
+                        <input type="radio" name="cancelReason" value="Tài xế ở quá xa, chờ lâu" checked>
+                        <span>Tài xế ở quá xa, thời gian chờ lâu</span>
+                    </label>
+                    <label class="reason-opt">
+                        <input type="radio" name="cancelReason" value="Tôi đã bắt được xe khác">
+                        <span>Tôi đã bắt được phương tiện khác</span>
+                    </label>
+                    <label class="reason-opt">
+                        <input type="radio" name="cancelReason" value="Thay đổi kế hoạch di chuyển">
+                        <span>Tôi thay đổi lịch trình / không đi nữa</span>
+                    </label>
+                    <label class="reason-opt">
+                        <input type="radio" name="cancelReason" value="Đặt nhầm điểm đón hoặc điểm đến">
+                        <span>Tôi chọn nhầm điểm đón hoặc điểm đến</span>
+                    </label>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn-secondary" id="btnDismissCancel">Không hủy</button>
+                <button class="btn-danger" id="btnConfirmCancelTrip">Xác Nhận Hủy</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal 5: Lịch Sử Chuyến Đi -->
+    <div class="modal-overlay" id="historyModal" style="display: none;">
+        <div class="modal-card wide-card">
+            <div class="modal-header">
+                <h3>🕒 Lịch Sử Chuyến Đi</h3>
+                <button class="btn-close-modal" id="btnCloseHistory">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="history-list" id="historyListContainer">
+                    <p class="text-muted text-center">Đang tải lịch sử chuyến đi...</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal 6: Ví Ưu Đãi / Vouchers -->
+    <div class="modal-overlay" id="vouchersModal" style="display: none;">
+        <div class="modal-card">
+            <div class="modal-header">
+                <h3>🎁 Kho Mã Giảm Giá S-Ride</h3>
+                <button class="btn-close-modal" id="btnCloseVouchers">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="vouchers-list" id="vouchersListContainer">
+                    <!-- Dynamic rendering -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <dialog class="modal-card passenger-dialog" id="passengerDialog" aria-labelledby="passengerDialogTitle">
+        <div class="modal-header">
+            <h3 id="passengerDialogTitle">Đăng nhập hành khách</h3>
+            <button type="button" class="btn-close-modal" id="btnClosePassengerAccount" aria-label="Đóng">&times;</button>
+        </div>
+        <div class="modal-body">
+            <form class="passenger-form" id="passengerForm">
+                <label for="passengerUsername">Tên đăng nhập</label>
+                <input id="passengerUsername" name="username" autocomplete="username" minlength="3" maxlength="24" required>
+                <label for="passengerPassword">Mật khẩu</label>
+                <input type="password" id="passengerPassword" name="password" autocomplete="current-password" maxlength="128" required>
+                <div class="passenger-demo" id="passengerDemo" role="group" aria-label="Tài khoản demo">
+                    <strong>Tài khoản demo</strong>
+                    <div class="passenger-demo-row">
+                        <span>Tên đăng nhập <code id="demoUsername">{{ demo_username }}</code></span>
+                        <button type="button" class="btn-secondary" data-demo-copy="demoUsername" aria-label="Sao chép tên đăng nhập demo">Sao chép</button>
+                    </div>
+                    <div class="passenger-demo-row">
+                        <span>Mật khẩu <code id="demoPassword">{{ demo_password }}</code></span>
+                        <button type="button" class="btn-secondary" data-demo-copy="demoPassword" aria-label="Sao chép mật khẩu demo">Sao chép</button>
+                    </div>
+                    <p id="passengerDemoStatus" role="status"></p>
+                </div>
+                <button type="submit" class="btn-cta btn-main" id="btnSubmitPassenger">Đăng nhập</button>
+                <button type="button" class="btn-secondary" id="btnTogglePassengerMode">Tạo tài khoản</button>
+            </form>
+            <div id="passengerProfile" hidden>
+                <p>Tên đăng nhập <strong id="passengerProfileName"></strong></p>
+                <button type="button" class="btn-secondary" id="btnPassengerLogout">Đăng xuất</button>
+            </div>
+            <p class="text-danger passenger-error" id="passengerError" role="status"></p>
+        </div>
+    </dialog>
+
+    <!-- Leaflet JS -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <!-- App Logic JS -->
+    <script type="module" src="/static/js/app.js"></script>
+</body>
+</html>
