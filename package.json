@@ -1,0 +1,12 @@
+{
+  "name": "bluemoon-management",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=24" },
+  "scripts": {
+    "start": "node --disable-warning=ExperimentalWarning server/index.mjs",
+    "demo": "node --disable-warning=ExperimentalWarning server/index.mjs --demo",
+    "test": "node --disable-warning=ExperimentalWarning --test"
+  }
+}

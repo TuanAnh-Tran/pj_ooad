@@ -1,0 +1,11 @@
+services:
+  bluemoon:
+    build: .
+    ports:
+      - "127.0.0.1:8080:8080"
+    environment:
+      BLUEMOON_ADMIN_PASSWORD: ${BLUEMOON_ADMIN_PASSWORD:-}
+    volumes:
+      - bluemoon-data:/app/data
+volumes:
+  bluemoon-data:
